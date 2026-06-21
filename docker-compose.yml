@@ -1,0 +1,53 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: pulse-mongo
+    restart: unless-stopped
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  redis:
+    image: redis:7-alpine
+    container_name: pulse-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+
+  backend:
+    build: ./backend
+    container_name: pulse-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      # Overrides .env so the backend always talks to the "mongo" and
+      # "redis" services on the Docker network, not localhost.
+      - MONGO_URI=mongodb://mongo:27017/social-dashboard
+      - REDIS_URL=redis://redis:6379
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    depends_on:
+      - mongo
+      - redis
+
+  frontend:
+    build: ./frontend
+    container_name: pulse-frontend
+    restart: unless-stopped
+    env_file:
+      - ./frontend/.env
+    ports:
+      - "5174:5174"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  mongo_data:
